@@ -1626,7 +1626,21 @@ impl Unifier {
 // Union types helper
 // =============================================================================
 
+fn is_ref_value(ty: &Type) -> bool {
+    matches!(ty, Type::Object { shape_id } if shape_id.as_deref() == Some(BUILT_IN_REF_VALUE_ID))
+}
+
 fn try_union_types(ty1: &Type, ty2: &Type) -> Option<Type> {
+    // Union(Primitive | RefValue) = RefValue
+    //
+    // For example, `ref?.current` or `ref.current ?? null` could return the ref
+    // value, so we have to keep treating the result as one.
+    if is_ref_value(ty1) && matches!(ty2, Type::Primitive) {
+        return Some(ty1.clone());
+    } else if is_ref_value(ty2) && matches!(ty1, Type::Primitive) {
+        return Some(ty2.clone());
+    }
+
     let (readonly_type, other_type) = if matches!(ty1, Type::Object { shape_id } if shape_id.as_deref() == Some(BUILT_IN_MIXED_READONLY_ID))
     {
         (ty1, ty2)

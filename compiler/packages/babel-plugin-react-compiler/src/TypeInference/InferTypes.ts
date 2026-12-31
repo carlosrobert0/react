@@ -792,7 +792,22 @@ function isRefLikeName(t: PropType): boolean {
   );
 }
 
+function isRefValue(type: Type): boolean {
+  return type.kind === 'Object' && type.shapeId === BuiltInRefValueId;
+}
+
 function tryUnionTypes(ty1: Type, ty2: Type): Type | null {
+  /**
+   * Union(Primitive | RefValue) = RefValue
+   *
+   * For example, `ref?.current` or `ref.current ?? null` could return the ref
+   * value, so we have to keep treating the result as one.
+   */
+  if (isRefValue(ty1) && ty2.kind === 'Primitive') {
+    return ty1;
+  } else if (isRefValue(ty2) && ty1.kind === 'Primitive') {
+    return ty2;
+  }
   let readonlyType: Type;
   let otherType: Type;
   if (ty1.kind === 'Object' && ty1.shapeId === BuiltInMixedReadonlyId) {
